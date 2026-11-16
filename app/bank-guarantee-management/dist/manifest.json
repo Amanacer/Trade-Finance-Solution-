@@ -80,12 +80,22 @@
 	},
 	"sap.ui5": {
 		"flexEnabled": true,
+		"extends": {
+			"extensions": {
+				"sap.ui.controllerExtensions": {
+					"sap.fe.templates.ListReport": {
+						"controllerName": "com.sms.tradefinance.bg.bankguaranteemanagement.ext.ListReportExt"
+					}
+				}
+			}
+		},
 		"dependencies": {
 			"minUI5Version": "1.153.0",
 			"libs": {
 				"sap.m": {},
 				"sap.ui.core": {},
-				"sap.fe.templates": {}
+				"sap.fe.templates": {},
+				"sap.ui.unified": {}
 			}
 		},
 		"contentDensities": {
@@ -167,6 +177,18 @@
 						"settings": {
 							"contextPath": "/BGRequests",
 							"variantManagement": "Page",
+							"content": {
+								"header": {
+									"actions": {
+										"CreateBGRequest": {
+											"text": "Create",
+											"press": "com.sms.tradefinance.bg.bankguaranteemanagement.ext.ListReportExt.onCreate",
+											"visible": true,
+											"enabled": true
+										}
+									}
+								}
+							},
 							"navigation": {
 								"BGRequests": {
 									"detail": {
@@ -178,7 +200,11 @@
 								"@com.sap.vocabularies.UI.v1.LineItem": {
 									"tableSettings": {
 										"type": "ResponsiveTable",
-										"enableExport": true
+										"enableExport": true,
+										"creationMode": {
+											"name": "CreationDialog",
+											"creationFields": "requestNo,companyCode_ID,plant_ID,vertical_ID,bgType_ID,eBGOrPhysical,nameOfWork,bgAmount,bgCurrency,requiredDate,validityYears,validityMonths,claimPeriodYears,claimPeriodMonths,reasonForAmendment,houseBank_ID,commissionRate,fixedCharges,bankCommission,gstPercent,marginPercent,beneficiaryBankName,beneficiaryBankAddress,beneficiaryBankIfsc,beneficiaryEntityPanUin,beneficiaryEntityName,beneficiaryEntityEmail,beneficiaryName,beneficiaryAddress"
+										}
 									}
 								}
 							}
@@ -193,6 +219,18 @@
 						"settings": {
 							"editableHeaderContent": false,
 							"contextPath": "/BGRequests",
+							"content": {
+								"header": {
+									"actions": {
+										"UploadBGDocument": {
+											"text": "Upload Document",
+											"press": "com.sms.tradefinance.bg.bankguaranteemanagement.ext.ObjectPageExt.onUploadDocument",
+											"visible": true,
+											"enabled": true
+										}
+									}
+								}
+							},
 							"navigation": {
 								"approvals": {
 									"detail": {

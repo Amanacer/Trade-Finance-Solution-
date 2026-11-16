@@ -7,6 +7,44 @@ const {LCRequests,LCPOAllocations,LCBankSelections,LCBankSplits,LCApprovalNotes,
 
 export default cds.service.impl(function () {
 
+  this.after('READ', 'ForeignLCMIS', (data) => {
+    const setCriticality = (row) => {
+      if (!row) return;
+
+      switch (row.status) {
+        case 'APPROVED':
+        case 'BANK_ISSUED':
+        case 'ACTIVE':
+        case 'PAYMENT_RECORDED':
+        case 'CLOSED':
+          row.criticality = 3;
+          break;
+        case 'SUBMITTED':
+        case 'BANK_SELECTED':
+        case 'LIMIT_RESERVED':
+        case 'APPROVAL_NOTE':
+        case 'SENT_TO_BANK':
+        case 'PARTIALLY_PAID':
+        case 'ACCEPTED':
+          row.criticality = 2;
+          break;
+        case 'REJECTED':
+          row.criticality = 1;
+          break;
+        case 'DRAFT':
+        case 'SENT_BACK':
+        default:
+          row.criticality = 0;
+      }
+    };
+
+    if (Array.isArray(data)) {
+      data.forEach(setCriticality);
+    } else {
+      setCriticality(data);
+    }
+  });
+
   this.before('CREATE', 'LCRequests', async (req) => {
     const data = req.data;
     if(!data.companyCode_ID)

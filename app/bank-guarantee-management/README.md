@@ -22,6 +22,19 @@
 
 SAP Fiori application for Bank Guarantee request and approval management
 
+### BG document workflow
+
+New requests are saved as drafts so required request-stage documents can be uploaded
+from the request's **Documents** section before **Submit BG**. Attach an Agreement,
+LOI, or Tender Notice; add Tender Fee Proof when a tender/document fee applies; and
+upload the customer BG format when **Customer BG Format Provided** is selected.
+Later-stage documents are checked by the workflow: final wording and the signed
+request letter before sending to the bank, the issued BG and applicable SFMS advice
+at issuance confirmation, and the beneficiary release letter and bank closure
+confirmation during closure. The service assigns each document's stage and
+mandatory status, versions replacements, and records which request documents were
+sent to the bank and by whom.
+
 ### Starting the generated app
 
 -   This app has been generated using the SAP Fiori tools - App Generator, as part of the SAP Fiori tools suite.  To launch the generated app, start your CAP project:  and navigate to the following location in your browser:
@@ -31,5 +44,3 @@ http://localhost:4004/bank-guarantee-management/webapp/index.html
 #### Pre-requisites:
 
 1. Active NodeJS LTS (Long Term Support) version and associated supported NPM version.  (See https://nodejs.org)
-
-

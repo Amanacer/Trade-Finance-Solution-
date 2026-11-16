@@ -1,9 +1,22 @@
-
 import cds from '@sap/cds';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 
 const { BGRequests, BGApprovals, BGFormatConfirmations, BGBankSelections, BGAuditNotes, BGAuditNoteBanks, BGAmendments, BGAmendmentApprovals, BGStatusHistories, BGClosures, BGDocuments, BankLimits, BankLimitReservations, BankLimitTransactions, ApprovalMatrices, ApprovalInstances, BankChargeRates, BGTypes } = cds.entities('com.sms.tradefinance');
+
+const BG_DOCUMENT_METADATA = {
+    CUSTOMER_BG_FORMAT: { stage: 'REQUEST_CREATION', statuses: ['DRAFT', 'SENT_BACK'] },
+    AGREEMENT: { stage: 'REQUEST_CREATION', statuses: ['DRAFT', 'SENT_BACK'] },
+    LOI: { stage: 'REQUEST_CREATION', statuses: ['DRAFT', 'SENT_BACK'] },
+    TENDER_NOTICE: { stage: 'REQUEST_CREATION', statuses: ['DRAFT', 'SENT_BACK'] },
+    TENDER_FEE_PROOF: { stage: 'REQUEST_CREATION', statuses: ['DRAFT', 'SENT_BACK'] },
+    FINAL_BG_WORDING: { stage: 'BEFORE_SEND_TO_BANK', statuses: ['APPROVED', 'FORMAT_REVIEW'], financeOnly: true },
+    SIGNED_BG_REQUEST_LETTER: { stage: 'BEFORE_SEND_TO_BANK', statuses: ['AUDIT_NOTE', 'LIMIT_RESERVED'], financeOnly: true },
+    BANK_ISSUED_BG: { stage: 'ON_ISSUANCE', statuses: ['SENT_TO_BANK'], financeOnly: true },
+    SFMS_ADVICE: { stage: 'ON_CONFIRMATION', statuses: ['SENT_TO_BANK'], financeOnly: true },
+    BENEFICIARY_RELEASE_LETTER: { stage: 'CLOSURE', statuses: ['ISSUED', 'ACTIVE'] },
+    BANK_CLOSURE_CONFIRMATION: { stage: 'CLOSURE', statuses: ['ISSUED', 'ACTIVE', 'FINANCIALLY_CLOSED'], financeOnly: true }
+};
 
 export default cds.service.impl(function () {
 
@@ -21,14 +34,30 @@ export default cds.service.impl(function () {
         if (!data.companyCode_ID)
             req.error(400, 'Company code is mandatory');
 
+        if (!data.plant_ID)
+            req.error(400, 'Plant is mandatory');
+
         if (!data.vertical_ID)
             req.error(400, 'Vertical is mandatory');
 
         if (!data.bgType_ID)
             req.error(400, 'BG Type is mandatory');
 
+        if (!data.nameOfWork?.trim())
+            req.error(400, 'Name of work is mandatory');
+
         if (!data.bgAmount || Number(data.bgAmount) <= 0)
             req.error(400, 'BG amount must be greater than zero');
+        if (Number(data.commissionRate || 0) < 0 || Number(data.commissionRate || 0) > 100
+            || Number(data.fixedCharges || 0) < 0 || Number(data.bankCommission || 0) < 0
+            || Number(data.gstPercent || 0) < 0 || Number(data.gstPercent || 0) > 100
+            || Number(data.marginPercent || 0) < 0 || Number(data.marginPercent || 0) > 100)
+            req.error(400, 'Charges cannot be negative; commission, GST, and margin must be between 0 and 100');
+        if (Number(data.claimPeriodYears || 0) < 0 || Number(data.claimPeriodMonths || 0) < 0)
+            req.error(400, 'Claim period years and months cannot be negative');
+        if (data.beneficiaryEntityEmail
+            && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.beneficiaryEntityEmail))
+            req.error(400, 'Enter a valid beneficiary email address');
 
         if (!data.requiredDate)
             req.error(400, 'Required date is mandatory');
@@ -46,11 +75,25 @@ export default cds.service.impl(function () {
         if (!Number(data.validityYears || 0) && !Number(data.validityMonths || 0))
             req.error(400, 'BG validity period is mandatory');
 
+        data.requestNo ??= `BG/${new Date().getUTCFullYear()}/${cds.utils.uuid().replaceAll('-', '').slice(0, 16).toUpperCase()}`;
         data.requestDate ??= new Date().toISOString().substring(0, 10);
         data.applicantName ??= companyCode?.name;
         data.applicantAddress ??= companyCode?.address;
+        data.bgAmountWords = formatBGAmountInWords(data.bgAmount, data.bgCurrency);
         data.status = 'DRAFT';
         data.issuingBank_ID = null;
+    });
+
+    this.before('DELETE', 'BGRequests', async (req) => {
+        const bgId = req.params?.[0]?.ID ?? req.data?.ID;
+        if (!bgId)
+            return req.error(400, 'Bank Guarantee request ID is required');
+
+        const bg = await cds.run(SELECT.one.from(BGRequests).where({ ID: bgId }));
+        if (!bg)
+            return req.error(404, 'Bank Guarantee request not found');
+        if (!['DRAFT', 'REJECTED'].includes(bg.status))
+            return req.error(409, 'Only draft or rejected Bank Guarantee requests can be deleted');
     });
 
     this.before('UPDATE', 'BGRequests', async (req) => {
@@ -68,17 +111,58 @@ export default cds.service.impl(function () {
             return req.error(400, 'BG amount must be greater than zero');
         if (req.data.tenderDocumentFee != null && Number(req.data.tenderDocumentFee) < 0)
             return req.error(400, 'Tender/document fee cannot be negative');
+        if (req.data.commissionRate != null
+            && (Number(req.data.commissionRate) < 0 || Number(req.data.commissionRate) > 100))
+            return req.error(400, 'Commission must be between 0 and 100');
+        if (req.data.fixedCharges != null && Number(req.data.fixedCharges) < 0)
+            return req.error(400, 'Fixed charges cannot be negative');
+        if (req.data.bankCommission != null && Number(req.data.bankCommission) < 0)
+            return req.error(400, 'Bank commission cannot be negative');
+        if (req.data.gstPercent != null
+            && (Number(req.data.gstPercent) < 0 || Number(req.data.gstPercent) > 100))
+            return req.error(400, 'GST must be between 0 and 100');
+        if (req.data.marginPercent != null
+            && (Number(req.data.marginPercent) < 0 || Number(req.data.marginPercent) > 100))
+            return req.error(400, 'Margin must be between 0 and 100');
+        if (req.data.beneficiaryEntityEmail
+            && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(req.data.beneficiaryEntityEmail))
+            return req.error(400, 'Enter a valid beneficiary email address');
+
+        const amount = req.data.bgAmount ?? bg.bgAmount;
+        const currency = req.data.bgCurrency ?? bg.bgCurrency;
+        if (amount != null)
+            req.data.bgAmountWords = formatBGAmountInWords(amount, currency);
     });
 
-    this.before('CREATE', 'BGDocuments', (req) => {
-        if (!req.data.bg_ID) return req.error(400, 'BG request is required for an attachment');
-        if (!req.data.documentType?.trim()) return req.error(400, 'Document type is mandatory');
-        if (!req.data.fileName?.trim()) return req.error(400, 'Document file name is mandatory');
-        if (!req.data.content && !req.data.storageKey?.trim())
-            return req.error(400, 'Document content or a storage reference is required');
-        req.data.uploadedBy ??= req.user?.id;
-        req.data.uploadedAt ??= new Date();
-        req.data.documentVersion ??= 1;
+    this.before('CREATE', 'BGDocuments', async (req) => {
+        return validateBGDocumentWrite(req);
+    });
+
+    this.before('UPDATE', 'BGDocuments', async (req) => {
+        const documentId = req.params?.[0]?.ID ?? req.data.ID;
+        if (!documentId)
+            return req.error(400, 'BG document ID is required');
+
+        const existing = await cds.run(SELECT.one.from(BGDocuments).where({ ID: documentId }));
+        if (!existing)
+            return req.error(404, 'BG document not found');
+        if ((Object.hasOwn(req.data, 'documentType') && req.data.documentType !== existing.documentType)
+            || (Object.hasOwn(req.data, 'stage') && req.data.stage !== existing.stage)
+            || (Object.hasOwn(req.data, 'bg_ID') && req.data.bg_ID !== existing.bg_ID)
+            || (Object.hasOwn(req.data, 'mandatory') && req.data.mandatory !== existing.mandatory)
+            || (Object.hasOwn(req.data, 'documentVersion') && req.data.documentVersion !== existing.documentVersion)
+            || (Object.hasOwn(req.data, 'sentToBankAt')
+                && !sameTimestamp(req.data.sentToBankAt, existing.sentToBankAt))
+            || (Object.hasOwn(req.data, 'sentToBankBy') && req.data.sentToBankBy !== existing.sentToBankBy))
+            return req.error(400, 'BG document type, stage, request, status, and version cannot be changed');
+
+        const bg = await cds.run(SELECT.one.from(BGRequests).where({ ID: existing.bg_ID }));
+        if (!bg)
+            return req.error(404, 'Bank Guarantee request not found');
+
+        const validationError = validateBGDocumentFields(req, bg, existing.documentType, existing);
+        if (validationError)
+            return req.error(validationError.status, validationError.message);
     });
 
     this.before('CREATE', 'BGAmendments', async (req) => {
@@ -141,53 +225,13 @@ export default cds.service.impl(function () {
         if (!['DRAFT', 'SENT_BACK'].includes(bg.status))
             return req.error(400, `BG cannot be submitted from ${bg.status}`);
 
-        const documentRows = await tx.run(SELECT.from(BGDocuments).where({ bg_ID: bgId }));
-        const hasBankPurposeDocument = ['AGREEMENT', 'LOI', 'TENDER_NOTICE'].some((type) =>
-            documentRows.some((document) =>
-                document.documentType === type && (document.content || document.storageKey)
-            )
-        );
-        if (!hasBankPurposeDocument)
-            return req.error(400, 'Attach an Agreement, LOI, or Tender Notice before submitting the BG');
-        if (Number(bg.tenderDocumentFee || 0) > 0 && !documentRows.some((document) =>
-            document.documentType === 'TENDER_FEE_PROOF' && (document.content || document.storageKey)
-        )) {
-            return req.error(400, 'Tender fee proof is required when a tender/document fee is entered');
-        }
-        if (documentRows.some((document) => document.mandatory && !(document.content || document.storageKey)))
-            return req.error(400, 'All mandatory BG attachments must contain a file or storage reference');
+        const documentError = await validateBGSubmissionDocuments(tx, bg);
+        if (documentError)
+            return req.error(400, documentError);
 
-        const approvalRoute = await getBGApprovalRoute(tx, bg);
-        if (!approvalRoute.length)
-            return req.error(400, 'No active BG approval route is configured for this company, vertical, and amount');
-
-        await tx.run(UPDATE(ApprovalInstances).set({ status: 'CANCELLED' }).where({
-            processType: 'BG',
-            businessObjectId: bgId,
-            status: { in: ['PENDING', 'WAITING'] }
-        }));
-        await tx.run(INSERT.into(ApprovalInstances).entries(approvalRoute.map((step, index) => ({
-            ID: cds.utils.uuid(),
-            processType: 'BG',
-            businessObjectType: 'BGRequests',
-            businessObjectId: bgId,
-            stage: 'APPROVAL',
-            sequence: step.sequence,
-            role: step.role,
-            status: index === 0 ? 'PENDING' : 'WAITING',
-            startedAt: index === 0 ? new Date() : null
-        }))));
-
-        await tx.run(
-            UPDATE(BGRequests)
-                .set({ status: 'SUBMITTED' })
-                .where({ ID: bgId })
-        );
-
-        await addBGHistory(
-            tx, bgId, bg.status, 'SUBMITTED',
-            'SUBMIT', req.user?.id
-        );
+        const submissionError = await submitBGForApproval(tx, bg, req.user?.id, bg.status);
+        if (submissionError)
+            return req.error(400, submissionError);
 
         return 'BG submitted successfully';
     });
@@ -209,6 +253,10 @@ export default cds.service.impl(function () {
         if (bg.status !== 'SUBMITTED')
             return req.error(400, 'BG is not ready for approval');
 
+        const documentError = await validateBGSubmissionDocuments(tx, bg);
+        if (documentError)
+            return req.error(400, documentError);
+
         const currentStep = await tx.run(SELECT.one.from(ApprovalInstances).where({
             processType: 'BG',
             businessObjectId: bgId,
@@ -220,9 +268,10 @@ export default cds.service.impl(function () {
         if (!hasBGRole(req.user, currentStep.role))
             return req.error(403, `The ${currentStep.role} role is required for this approval step`);
 
+        const actionAt = new Date();
         await tx.run(UPDATE(ApprovalInstances).set({
             action: 'APPROVE',
-            actionAt: new Date(),
+            actionAt,
             assignedTo: req.user?.id,
             remarks,
             status: 'APPROVED'
@@ -255,9 +304,11 @@ export default cds.service.impl(function () {
             INSERT.into(BGApprovals).entries({
                 ID: cds.utils.uuid(),
                 bg_ID: bgId,
+                sequence: currentStep.sequence,
+                role: currentStep.role,
                 action: 'APPROVE',
                 userId: req.user?.id,
-                actionAt: new Date(),
+                actionAt,
                 remarks,
                 status: 'APPROVED'
             })
@@ -299,6 +350,7 @@ export default cds.service.impl(function () {
         if (!hasBGRole(req.user, approvalStep.role))
             return req.error(403, `The ${approvalStep.role} role is required to reject this BG`);
 
+        const actionAt = new Date();
         await tx.run(
             UPDATE(BGRequests)
                 .set({ status: 'REJECTED' })
@@ -309,16 +361,18 @@ export default cds.service.impl(function () {
             INSERT.into(BGApprovals).entries({
                 ID: cds.utils.uuid(),
                 bg_ID: bgId,
+                sequence: approvalStep.sequence,
+                role: approvalStep.role,
                 action: 'REJECT',
                 userId: req.user?.id,
-                actionAt: new Date(),
+                actionAt,
                 remarks: reason,
                 status: 'REJECTED'
             })
         );
 
         await tx.run(UPDATE(ApprovalInstances).set({
-            action: 'REJECT', actionAt: new Date(), assignedTo: req.user?.id,
+            action: 'REJECT', actionAt, assignedTo: req.user?.id,
             remarks: reason, status: 'REJECTED'
         }).where({ ID: approvalStep.ID }));
         await tx.run(UPDATE(ApprovalInstances).set({ status: 'CANCELLED' }).where({
@@ -357,14 +411,16 @@ export default cds.service.impl(function () {
             return req.error(400, 'BG cannot be sent back at this stage');
         if (financeStage && !hasBGRole(req.user, 'Finance'))
             return req.error(403, 'Finance role is required to send back a BG after approval');
+        let approvalStep;
         if (bg.status === 'SUBMITTED') {
-            const approvalStep = await tx.run(SELECT.one.from(ApprovalInstances).where({
+            approvalStep = await tx.run(SELECT.one.from(ApprovalInstances).where({
                 processType: 'BG', businessObjectId: bgId, stage: 'APPROVAL', status: 'PENDING'
             }).orderBy('sequence asc'));
             if (!approvalStep || !hasBGRole(req.user, approvalStep.role))
                 return req.error(403, 'The current approval role is required to send back this BG');
         }
 
+        const actionAt = new Date();
         await tx.run(
             UPDATE(BGRequests)
                 .set({ status: 'SENT_BACK' })
@@ -375,13 +431,25 @@ export default cds.service.impl(function () {
             INSERT.into(BGApprovals).entries({
                 ID: cds.utils.uuid(),
                 bg_ID: bgId,
+                sequence: approvalStep?.sequence,
+                role: approvalStep?.role,
                 action: 'SEND_BACK',
                 userId: req.user?.id,
-                actionAt: new Date(),
+                actionAt,
                 remarks: reason,
                 status: 'SENT_BACK'
             })
         );
+
+        if (approvalStep) {
+            await tx.run(UPDATE(ApprovalInstances).set({
+                action: 'SEND_BACK',
+                actionAt,
+                assignedTo: req.user?.id,
+                remarks: reason,
+                status: 'CANCELLED'
+            }).where({ ID: approvalStep.ID }));
+        }
 
         await releaseBGLimit(tx, bgId, reason);
 
@@ -472,6 +540,54 @@ export default cds.service.impl(function () {
         return 'Final BG wording sent to Operations';
     });
 
+    this.on('uploadBGDocument', async (req) => {
+        const { bgId, documentType, fileName, mediaType, content } = req.data;
+        const user = req.user;
+        if (!user?.is?.('Admin') && !user?.is?.('Finance') && !user?.is?.('BGMaker'))
+            return req.error(403, 'A BG maker, Finance, or Admin role is required to upload BG documents');
+
+        const bg = await getBG(cds.tx(req), bgId);
+        if (!bg)
+            return req.error(404, 'Bank Guarantee request not found');
+
+        const validationError = validateBGDocumentFields(req, bg, documentType);
+        if (validationError)
+            return req.error(validationError.status, validationError.message);
+
+        const documentContent = Buffer.isBuffer(content)
+            ? content
+            : Buffer.from(content, 'base64');
+        if (!documentContent.length)
+            return req.error(400, 'Document content is required');
+        if (documentContent.length > 50 * 1024 * 1024)
+            return req.error(413, 'BG documents cannot exceed 50 MB');
+
+        const existingDocuments = await cds.run(SELECT.from(BGDocuments).where({
+            bg_ID: bgId,
+            documentType
+        }));
+        const metadata = BG_DOCUMENT_METADATA[documentType];
+
+        await cds.run(INSERT.into(BGDocuments).entries({
+            ID: cds.utils.uuid(),
+            bg_ID: bgId,
+            documentType,
+            fileName,
+            mediaType: mediaType || 'application/octet-stream',
+            content: documentContent,
+            documentVersion: Math.max(
+                0,
+                ...existingDocuments.map((document) => Number(document.documentVersion || 0))
+            ) + 1,
+            stage: metadata.stage,
+            mandatory: isBGDocumentMandatory(documentType, bg),
+            uploadedBy: user.id,
+            uploadedAt: new Date()
+        }));
+
+        return 'BG document uploaded successfully';
+    });
+
     // CONFIRM FINAL WORDING AS OPERATIONS
     this.on('confirmFormat', async (req) => {
         const bgId = getBGId(req);
@@ -488,7 +604,8 @@ export default cds.service.impl(function () {
         }).orderBy('version desc'));
         if (!confirmation)
             return req.error(400, 'No Finance-submitted format version is awaiting confirmation');
-        if (confirmation.confirmedBy === req.user?.id)
+        const isAdminOverride = Boolean(req.user?.is?.('Admin'));
+        if (confirmation.confirmedBy === req.user?.id && !isAdminOverride)
             return req.error(403, 'Operations confirmation must be completed by a different user');
 
         await tx.run(UPDATE(BGFormatConfirmations).set({
@@ -501,6 +618,7 @@ export default cds.service.impl(function () {
             formatConfirmed: true,
             formatConfirmedBy: req.user?.id,
             formatConfirmedAt: new Date(),
+            beneficiaryBankDetails: formatBeneficiaryBankDetails(bg) || bg.beneficiaryBankDetails,
             formatRemarks: remarks,
             status: 'FORMAT_CONFIRMED'
         }).where({ ID: bgId }));
@@ -965,7 +1083,8 @@ export default cds.service.impl(function () {
         if (!note) return req.error(404, 'BG audit note not found');
         if (note.status !== 'DRAFT')
             return req.error(400, 'Only a draft BG audit note can be checked');
-        if (note.createdBy === req.user?.id)
+        const isAdminOverride = Boolean(req.user?.is?.('Admin'));
+        if (note.createdBy === req.user?.id && !isAdminOverride)
             return req.error(403, 'The audit-note checker must be different from its preparer');
         await tx.run(UPDATE(BGAuditNotes).set({
             status: 'CHECKED',
@@ -985,7 +1104,8 @@ export default cds.service.impl(function () {
         if (!note) return req.error(404, 'BG audit note not found');
         if (note.status !== 'CHECKED')
             return req.error(400, 'BG audit note must be checked before approval');
-        if (note.checkedBy === req.user?.id || note.createdBy === req.user?.id)
+        const isAdminOverride = Boolean(req.user?.is?.('Admin'));
+        if ((note.checkedBy === req.user?.id || note.createdBy === req.user?.id) && !isAdminOverride)
             return req.error(403, 'Audit-note approval must be completed by a separate Finance user');
         await tx.run(UPDATE(BGAuditNotes).set({
             status: 'APPROVED',
@@ -1041,11 +1161,30 @@ export default cds.service.impl(function () {
         if (!requestLetter)
             return req.error(400, 'Signed BG request letter is required before sending to bank');
 
+        const sentToBankAt = new Date();
+        const bankSubmissionDocumentTypes = [
+            'CUSTOMER_BG_FORMAT',
+            'AGREEMENT',
+            'LOI',
+            'TENDER_NOTICE',
+            'FINAL_BG_WORDING',
+            'SIGNED_BG_REQUEST_LETTER'
+        ];
+        for (const documentType of bankSubmissionDocumentTypes) {
+            const document = await getBGDocument(tx, bgId, documentType);
+            if (document) {
+                await tx.run(UPDATE(BGDocuments).set({
+                    sentToBankAt,
+                    sentToBankBy: req.user?.id
+                }).where({ ID: document.ID }));
+            }
+        }
+
         await tx.run(
             UPDATE(BGRequests)
                 .set({
                     status: 'SENT_TO_BANK',
-                    sentToBankAt: new Date(),
+                    sentToBankAt,
                     sentToBankBy: req.user?.id,
                     documentsSentAt: new Date()
                 })
@@ -1083,6 +1222,8 @@ export default cds.service.impl(function () {
             return req.error(400, 'Bank expiry date cannot precede bank issue date');
         if (!await getBGDocument(tx, bgId, 'BANK_ISSUED_BG'))
             return req.error(400, 'Upload the bank-issued BG before recording issuance');
+        if (bg.sfmsAdviceRequired && !await getBGDocument(tx, bgId, 'SFMS_ADVICE'))
+            return req.error(400, 'SFMS advice is required before confirming issuance');
 
         const reservation = await tx.run(
             SELECT.one.from(BankLimitReservations).where({
@@ -1369,14 +1510,15 @@ export default cds.service.impl(function () {
         if (!bg) return req.error(404, 'BG not found');
         if (!['ACTIVE', 'ISSUED'].includes(bg.status))
             return req.error(400, 'Closure can be requested only for an active BG');
-        if (!await getBGDocument(tx, bgId, 'BENEFICIARY_RELEASE_LETTER'))
+        const releaseLetter = await getBGDocument(tx, bgId, 'BENEFICIARY_RELEASE_LETTER');
+        if (!releaseLetter)
             return req.error(400, 'Beneficiary release letter is required before requesting bank closure');
         const existing = await tx.run(SELECT.one.from(BGClosures).where({ bg_ID: bgId }));
         if (existing && ['REQUESTED', 'FINANCIAL_CLOSED'].includes(existing.status))
             return req.error(400, 'A bank closure request is already open for this BG');
         const values = {
             closureRequestDate: new Date().toISOString().slice(0, 10),
-            beneficiaryReleaseLetter: 'BG_DOCUMENT:BENEFICIARY_RELEASE_LETTER',
+            beneficiaryReleaseLetter: releaseLetter.fileName,
             bankCancelled: false,
             limitReleased: false,
             financialStatus: 'OPEN',
@@ -1413,7 +1555,8 @@ export default cds.service.impl(function () {
 
         if (!['REQUESTED', 'DOCUMENT_FOLLOW_UP'].includes(closure.status))
             return req.error(400, 'Submit a bank closure request before confirming cancellation');
-        if (!await getBGDocument(tx, bgId, 'BANK_CLOSURE_CONFIRMATION'))
+        const bankConfirmation = await getBGDocument(tx, bgId, 'BANK_CLOSURE_CONFIRMATION');
+        if (!bankConfirmation)
             return req.error(400, 'Bank closure confirmation is mandatory');
 
         if (closure.financialStatus !== 'CLOSED') {
@@ -1424,6 +1567,10 @@ export default cds.service.impl(function () {
         const requestStatus = documentStatus === 'CLOSED' ? 'CLOSED' : 'FINANCIALLY_CLOSED';
         await tx.run(UPDATE(BGRequests).set({ status: requestStatus }).where({ ID: bgId }));
         await tx.run(UPDATE(BGClosures).set({
+            bankClosureConfirmation: bankConfirmation.fileName || 'Bank closure confirmation uploaded',
+            remarks: String(req.data.remarks || '').trim()
+                || String(closure.remarks || '').trim()
+                || 'Bank closure confirmation received and bank limit released.',
             bankCancelled: true,
             limitReleased: true,
             financialStatus: 'CLOSED',
@@ -1541,9 +1688,14 @@ export default cds.service.impl(function () {
     // STATUS CRITICALITY FOR FIORI
     // =========================================================
 
-   this.after('READ', 'BGRequests', (data) => {
+   this.after('READ', 'BGRequests', async (data, req) => {
     const setCriticality = (row) => {
         if (!row) return;
+        if (row.bgAmount != null)
+            row.bgAmountWords = formatBGAmountInWords(row.bgAmount, row.bgCurrency);
+        const beneficiaryBankDetails = formatBeneficiaryBankDetails(row);
+        if (beneficiaryBankDetails)
+            row.beneficiaryBankDetails = beneficiaryBankDetails;
 
         switch (row.status) {
             // Green: successful / completed
@@ -1586,7 +1738,122 @@ export default cds.service.impl(function () {
     } else {
         setCriticality(data);
     }
+
+ const rows = Array.isArray(data) ? data : data ? [data] : [];
+ const rowsNeedingBankDetails = rows.filter((row) =>
+     row?.ID && !String(row.beneficiaryBankDetails || '').trim()
+ );
+ const rowsWithClosure = rows.filter((row) => row?.ID && row.closure);
+ if (!rowsNeedingBankDetails.length && !rowsWithClosure.length) return;
+ const tx = cds.tx(req);
+ if (rowsNeedingBankDetails.length) {
+     const bankRows = await tx.run(SELECT.from(BGRequests)
+         .columns('ID', 'beneficiaryBankName', 'beneficiaryBankAddress', 'beneficiaryBankIfsc')
+         .where({ ID: { in: rowsNeedingBankDetails.map((row) => row.ID) } }));
+     const bankDetailsById = new Map(bankRows.map((row) => [row.ID, row]));
+     for (const row of rowsNeedingBankDetails) {
+         const beneficiaryBankDetails = formatBeneficiaryBankDetails(bankDetailsById.get(row.ID) || row);
+         if (beneficiaryBankDetails)
+             row.beneficiaryBankDetails = beneficiaryBankDetails;
+     }
+ }
+ await Promise.all(rowsWithClosure.map(async (row) => {
+     const closures = Array.isArray(row.closure) ? row.closure : [row.closure];
+     await Promise.all(closures.map(async (closure) => {
+         if (!closure) return;
+         const releaseLetterNeedsResolution = !closure.beneficiaryReleaseLetter
+             || String(closure.beneficiaryReleaseLetter).startsWith('BG_DOCUMENT:');
+         const confirmationNeedsResolution = !closure.bankClosureConfirmation;
+         if (releaseLetterNeedsResolution || confirmationNeedsResolution) {
+             const [releaseLetter, bankConfirmation] = await Promise.all([
+                 releaseLetterNeedsResolution
+                     ? getBGDocument(tx, row.ID, 'BENEFICIARY_RELEASE_LETTER')
+                     : null,
+                 confirmationNeedsResolution
+                     ? getBGDocument(tx, row.ID, 'BANK_CLOSURE_CONFIRMATION')
+                     : null
+             ]);
+             if (releaseLetterNeedsResolution)
+                 closure.beneficiaryReleaseLetter = releaseLetter?.fileName
+                     || (releaseLetter ? 'Beneficiary release letter uploaded' : null);
+             if (confirmationNeedsResolution)
+                 closure.bankClosureConfirmation = bankConfirmation?.fileName
+                     || (bankConfirmation ? 'Bank closure confirmation uploaded' : null);
+         }
+         if (!String(closure.remarks || '').trim() && closure.bankCancelled) {
+             closure.remarks = closure.limitReleased
+                 ? 'Bank closure confirmation received and bank limit released.'
+                 : 'Bank closure confirmation received.';
+         }
+     }));
+ }));
 });
+
+    this.after('READ', 'BGApprovals', async (data, req) => {
+        const rows = Array.isArray(data) ? data : data ? [data] : [];
+        const rowsToEnrich = rows.filter((row) =>
+            row?.ID
+            && (row.sequence == null
+                || !String(row.role || '').trim()
+                || !String(row.assignedTo || '').trim()
+                || !row.startedAt)
+        );
+        if (!rowsToEnrich.length) return;
+
+        const tx = cds.tx(req);
+        const approvalRecords = await tx.run(SELECT.from(BGApprovals)
+            .columns('ID', 'bg_ID', 'sequence', 'role', 'action', 'userId', 'actionAt')
+            .where({ ID: { in: rowsToEnrich.map((row) => row.ID) } }));
+        const recordsById = new Map(approvalRecords.map((record) => [record.ID, record]));
+        const bgIds = [...new Set(approvalRecords.map((record) => record.bg_ID).filter(Boolean))];
+        const instances = bgIds.length
+            ? await tx.run(SELECT.from(ApprovalInstances)
+                .columns('businessObjectId', 'sequence', 'role', 'assignedTo', 'startedAt', 'action', 'actionAt', 'status')
+                .where({
+                    processType: 'BG',
+                    stage: 'APPROVAL',
+                    businessObjectId: { in: bgIds }
+                }))
+            : [];
+
+        for (const row of rowsToEnrich) {
+            const approval = recordsById.get(row.ID);
+            if (!approval) continue;
+
+            let candidates = instances.filter((instance) =>
+                instance.businessObjectId === approval.bg_ID
+                && instance.action === approval.action
+                && (!approval.userId || instance.assignedTo === approval.userId)
+            );
+            if (!candidates.length && approval.action === 'SEND_BACK') {
+                candidates = instances.filter((instance) =>
+                    instance.businessObjectId === approval.bg_ID
+                    && instance.status === 'CANCELLED'
+                    && instance.startedAt
+                );
+            }
+
+            const targetTime = Date.parse(approval.actionAt);
+            const instance = candidates.sort((left, right) => {
+                const distance = (candidate) => {
+                    const candidateTime = Date.parse(candidate.actionAt || candidate.startedAt);
+                    return Number.isFinite(targetTime) && Number.isFinite(candidateTime)
+                        ? Math.abs(candidateTime - targetTime)
+                        : 0;
+                };
+                return distance(left) - distance(right);
+            })[0];
+
+            if (row.sequence == null)
+                row.sequence = approval.sequence ?? instance?.sequence;
+            if (!String(row.role || '').trim())
+                row.role = approval.role || instance?.role || null;
+            if (!String(row.assignedTo || '').trim())
+                row.assignedTo = instance?.assignedTo || approval.userId || null;
+            if (!row.startedAt)
+                row.startedAt = instance?.startedAt || null;
+        }
+    });
 
     // =========================================================
     // HELPER: GET BG
@@ -1598,12 +1865,187 @@ export default cds.service.impl(function () {
         );
     }
 
+    function formatBeneficiaryBankDetails(bg) {
+        return [
+            ['Bank Name', bg?.beneficiaryBankName],
+            ['Address', bg?.beneficiaryBankAddress],
+            ['IFSC Code', bg?.beneficiaryBankIfsc]
+        ]
+            .filter(([, value]) => String(value || '').trim())
+            .map(([label, value]) => `${label}: ${String(value).trim()}`)
+            .join('\n');
+    }
+
     async function getBGDocument(tx, bgId, documentType) {
-        return tx.run(SELECT.one.from(BGDocuments).where({ bg_ID: bgId, documentType }));
+        const documents = await tx.run(SELECT.from(BGDocuments)
+            .columns('documentType', 'stage', 'storageKey', 'fileName', 'uploadedAt', 'documentVersion')
+            .where({ bg_ID: bgId, documentType }));
+        const expectedStage = BG_DOCUMENT_METADATA[documentType]?.stage;
+        return documents
+            .sort((left, right) => Number(right.documentVersion || 0) - Number(left.documentVersion || 0))
+            .find((document) =>
+                document.stage === expectedStage && hasBGDocumentFile(document)
+            );
+    }
+
+    function hasBGDocumentFile(document) {
+        return Boolean(document?.storageKey?.trim()
+            // Document writes validate file bytes before persisting these metadata fields.
+            || (document?.fileName?.trim() && document?.uploadedAt));
+    }
+
+    function sameTimestamp(left, right) {
+        if (left == null || right == null)
+            return left == null && right == null;
+        return new Date(left).getTime() === new Date(right).getTime();
+    }
+
+    function isBGDocumentMandatory(documentType, bg) {
+        if (documentType === 'CUSTOMER_BG_FORMAT')
+            return Boolean(bg.bgFormatSoftCopy);
+        if (documentType === 'TENDER_FEE_PROOF')
+            return Number(bg.tenderDocumentFee || 0) > 0;
+        if (documentType === 'SFMS_ADVICE')
+            return Boolean(bg.sfmsAdviceRequired);
+        return !['AGREEMENT', 'LOI', 'TENDER_NOTICE'].includes(documentType);
+    }
+
+    function validateBGDocumentFields(req, bg, documentType, existing) {
+        const metadata = BG_DOCUMENT_METADATA[documentType];
+        if (!metadata)
+            return { status: 400, message: 'Unsupported BG document type' };
+        if (!metadata.statuses.includes(bg.status))
+            return {
+                status: 409,
+                message: `${documentType.replaceAll('_', ' ')} cannot be uploaded while the BG is ${bg.status}`
+            };
+        if (metadata.financeOnly && !req.user?.is?.('Finance') && !req.user?.is?.('Admin'))
+            return { status: 403, message: 'Finance role is required to upload this BG document' };
+
+        const fileName = req.data.fileName ?? existing?.fileName;
+        const content = req.data.content ?? existing?.content;
+        const storageKey = req.data.storageKey ?? existing?.storageKey;
+        if (!fileName?.trim())
+            return { status: 400, message: 'Document file name is mandatory' };
+        if (!(storageKey?.trim() || (content && content.length > 0)))
+            return { status: 400, message: 'Document content or a storage reference is required' };
+        if (req.data.stage && req.data.stage !== metadata.stage)
+            return {
+                status: 400,
+                message: `${documentType.replaceAll('_', ' ')} must be uploaded at the ${metadata.stage.replaceAll('_', ' ')} stage`
+            };
+
+        return null;
+    }
+
+    async function validateBGDocumentWrite(req) {
+        const bgId = req.data.bg_ID;
+        if (!bgId)
+            return req.error(400, 'BG request is required for an attachment');
+
+        const bg = await cds.run(SELECT.one.from(BGRequests).where({ ID: bgId }));
+        if (!bg)
+            return req.error(404, 'Bank Guarantee request not found');
+
+        const documentType = req.data.documentType?.trim();
+        if (!documentType)
+            return req.error(400, 'Document type is mandatory');
+
+        const validationError = validateBGDocumentFields(req, bg, documentType);
+        if (validationError)
+            return req.error(validationError.status, validationError.message);
+
+        const metadata = BG_DOCUMENT_METADATA[documentType];
+        const existingDocuments = await cds.run(SELECT.from(BGDocuments).where({
+            bg_ID: bgId,
+            documentType
+        }));
+        req.data.stage = metadata.stage;
+        req.data.mandatory = isBGDocumentMandatory(documentType, bg);
+        req.data.documentVersion = Math.max(
+            0,
+            ...existingDocuments.map((document) => Number(document.documentVersion || 0))
+        ) + 1;
+        req.data.sentToBankAt = null;
+        req.data.sentToBankBy = null;
+        req.data.uploadedBy ??= req.user?.id;
+        req.data.uploadedAt ??= new Date();
     }
 
     function toMoney(amount) {
         return Number(Number(amount || 0).toFixed(2));
+    }
+
+    function formatBGAmountInWords(amount, currency) {
+        const numericAmount = Number(amount);
+        if (!Number.isFinite(numericAmount) || numericAmount < 0)
+            throw new Error('BG amount must be a non-negative number to generate amount in words');
+
+        const [wholeText, fractionalText] = numericAmount.toFixed(2).split('.');
+        const whole = BigInt(wholeText);
+        const fractional = Number(fractionalText);
+        const currencyDetails = {
+            INR: { major: 'Rupees', minor: 'Paise' },
+            USD: { major: 'US Dollars', minor: 'Cents' },
+            EUR: { major: 'Euros', minor: 'Cents' },
+            GBP: { major: 'Pounds', minor: 'Pence' },
+            AED: { major: 'Dirhams', minor: 'Fils' }
+        }[String(currency || 'INR').toUpperCase()] || {
+            major: String(currency || 'Currency').toUpperCase(),
+            minor: 'Minor Units'
+        };
+        const amountWords = `${currencyDetails.major} ${indianNumberToWords(whole)}`;
+        const fractionalWords = fractional
+            ? ` and ${indianNumberToWords(BigInt(fractional))} ${currencyDetails.minor}`
+            : '';
+
+        return `${amountWords}${fractionalWords} Only`;
+    }
+
+    function indianNumberToWords(value) {
+        if (value === 0n)
+            return 'Zero';
+
+        const smallNumbers = [
+            'Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+            'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+            'Seventeen', 'Eighteen', 'Nineteen'
+        ];
+        const tens = [
+            '', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'
+        ];
+        const scales = ['', 'Thousand', 'Lakh', 'Crore', 'Arab', 'Kharab', 'Neel', 'Padma', 'Shankh'];
+        const belowThousand = (number) => {
+            const parts = [];
+            if (number >= 100) {
+                parts.push(`${smallNumbers[Math.floor(number / 100)]} Hundred`);
+                number %= 100;
+            }
+            if (number >= 20) {
+                parts.push(tens[Math.floor(number / 10)]);
+                number %= 10;
+            }
+            if (number > 0)
+                parts.push(smallNumbers[number]);
+            return parts.join(' ');
+        };
+
+        const parts = [];
+        let remaining = value;
+        let group = 0;
+        while (remaining > 0n) {
+            const divisor = group === 0 ? 1000n : 100n;
+            const chunk = Number(remaining % divisor);
+            if (chunk > 0) {
+                const scale = scales[group];
+                if (scale === undefined)
+                    throw new Error('BG amount is too large to convert to words');
+                parts.unshift(`${belowThousand(chunk)}${scale ? ` ${scale}` : ''}`);
+            }
+            remaining /= divisor;
+            group += 1;
+        }
+        return parts.join(' ');
     }
 
     async function getBGChargeQuote(tx, bg, bankId, periodDays = 365) {
@@ -1717,6 +2159,68 @@ export default cds.service.impl(function () {
                 Number(Boolean(matrix.companyCode_ID)) + Number(Boolean(matrix.vertical_ID)) === specificity
             )
             .sort((left, right) => Number(left.sequence) - Number(right.sequence));
+    }
+
+    async function validateBGSubmissionDocuments(tx, bg) {
+        const documentRows = await tx.run(SELECT.from(BGDocuments)
+            .columns('documentType', 'stage', 'storageKey', 'fileName', 'uploadedAt', 'mandatory')
+            .where({ bg_ID: bg.ID }));
+        const hasRequestDocument = (type) => documentRows.some((document) =>
+            document.documentType === type
+            && document.stage === BG_DOCUMENT_METADATA[type].stage
+            && hasBGDocumentFile(document)
+        );
+        const hasBankPurposeDocument = ['AGREEMENT', 'LOI', 'TENDER_NOTICE'].some((type) =>
+            documentRows.some((document) =>
+                document.documentType === type
+                && document.stage === BG_DOCUMENT_METADATA[type].stage
+                && hasBGDocumentFile(document)
+            )
+        );
+        if (!hasBankPurposeDocument)
+            return 'Attach an Agreement, LOI, or Tender Notice before approval';
+
+        if (bg.bgFormatSoftCopy && !hasRequestDocument('CUSTOMER_BG_FORMAT'))
+            return 'Upload the customer BG format marked as provided before submitting';
+
+        if (Number(bg.tenderDocumentFee || 0) > 0 && !hasRequestDocument('TENDER_FEE_PROOF'))
+            return 'Tender fee proof is required when a tender/document fee is entered';
+
+        if (documentRows.some((document) =>
+            document.mandatory
+            && (!hasBGDocumentFile(document)
+                || document.stage !== BG_DOCUMENT_METADATA[document.documentType]?.stage)
+        ))
+            return 'All mandatory BG attachments must contain a file or storage reference';
+
+        return null;
+    }
+
+    async function submitBGForApproval(tx, bg, userId, fromStatus) {
+        const approvalRoute = await getBGApprovalRoute(tx, bg);
+        if (!approvalRoute.length)
+            return 'No active BG approval route is configured for this company, vertical, and amount';
+
+        await tx.run(UPDATE(ApprovalInstances).set({ status: 'CANCELLED' }).where({
+            processType: 'BG',
+            businessObjectId: bg.ID,
+            status: { in: ['PENDING', 'WAITING'] }
+        }));
+        await tx.run(INSERT.into(ApprovalInstances).entries(approvalRoute.map((step, index) => ({
+            ID: cds.utils.uuid(),
+            processType: 'BG',
+            businessObjectType: 'BGRequests',
+            businessObjectId: bg.ID,
+            stage: 'APPROVAL',
+            sequence: step.sequence,
+            role: step.role,
+            status: index === 0 ? 'PENDING' : 'WAITING',
+            startedAt: index === 0 ? new Date() : null
+        }))));
+        await tx.run(UPDATE(BGRequests).set({ status: 'SUBMITTED' }).where({ ID: bg.ID }));
+        await addBGHistory(tx, bg.ID, fromStatus, 'SUBMITTED', 'SUBMIT', userId);
+
+        return null;
     }
 
     function hasBGRole(user, role) {

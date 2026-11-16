@@ -1060,7 +1060,33 @@ entity BGRequests : cuid, managed {
 
     eBGOrPhysical : BGDeliveryMode;
 
+    counterpartyType : String(20);
+
+    counterpartyCode : String(50);
+
+    counterpartyName : String(500);
+
+    salesOrderNumber : String(50);
+
     bgAmount : Decimal(18,2);
+
+    bgCurrency : String(3) default 'INR';
+
+    externalBGNumber : String(100);
+
+    profitCenter : String(50);
+
+    nameOf : String(200);
+
+    marginMoney : Decimal(18,2);
+
+    commissionAmount : Decimal(18,2);
+
+    lossOfInterestPercent : Decimal(9,4);
+
+    costToCompany : Decimal(18,2);
+
+    projectCost : Decimal(18,2);
 
     bgAmountWords : LargeString;
 
@@ -1074,15 +1100,93 @@ entity BGRequests : cuid, managed {
 
     beneficiaryAddress : LargeString;
 
+    beneficiaryBankName : String(200);
+
+    beneficiaryBankAddress : LargeString;
+
+    beneficiaryBankIfsc : String(20);
+
+    beneficiaryEntityPanUin : String(30);
+
+    beneficiaryEntityName : String(200);
+
+    beneficiaryEntityEmail : String(255);
+
     requiredDate : Date;
 
     validityYears : Integer;
 
     validityMonths : Integer;
 
+    claimPeriodYears : Integer;
+
+    claimPeriodMonths : Integer;
+
     claimPeriod : LargeString;
 
+    exchangeRate : Decimal(18,8);
+
+    reasonForExtension : LargeString;
+
+    extendedValidityYears : Integer;
+
+    extendedValidityMonths : Integer;
+
     nameOfWork : LargeString;
+
+    houseBank : Association to HouseBanks;
+
+    commissionRate : Decimal(9,4);
+
+    fixedCharges : Decimal(18,2);
+
+    bankCommission : Decimal(18,2);
+
+    gstPercent : Decimal(9,4);
+
+    marginPercent : Decimal(9,4);
+
+    reasonForAmendment : LargeString;
+
+    bgAvailableLimit : Decimal(18,2);
+
+    fromDate : Date;
+
+    validityDate : Date;
+
+    claimDate : Date;
+
+    marginAmount : Decimal(18,2);
+
+    expectedReleasePeriod : String(100);
+
+    actualCharges : Decimal(18,2);
+
+    bankCharges : Decimal(18,2);
+
+    completionDate : Date;
+
+    closeReason : String(200);
+
+    otherClosureReason : LargeString;
+
+    closeCharges : Decimal(18,2);
+
+    completionDocumentAttached : Boolean default false;
+
+    bgFormatSoftCopy : Boolean default false;
+
+    sfmsAdviceRequired : Boolean default false;
+
+    poTenderDocument : Boolean default false;
+
+    letterOfAwardReceived : Boolean default false;
+
+    otherDocument : Boolean default false;
+
+    externalBGCopy : Boolean default false;
+
+    beneficiaryLetter : Boolean default false;
 
     issuingBank : Association to Banks;
 
@@ -1171,6 +1275,10 @@ entity BGApprovals : cuid, managed {
     remarks : LargeString;
 
     sendBackReason : LargeString;
+
+    virtual assignedTo : String(100);
+
+    virtual startedAt : Timestamp;
 
     status : String(30);
 }
@@ -1355,6 +1463,10 @@ entity BGDocuments : cuid, managed {
     uploadedBy : String(100);
 
     uploadedAt : Timestamp;
+
+    sentToBankAt : Timestamp;
+
+    sentToBankBy : String(100);
 
     checksum : String(128);
 }

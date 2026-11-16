@@ -104,6 +104,7 @@ service LCService {
             key lc.ID as ID,
             lc.requestNo,
             lc.status,
+            virtual criticality : Integer,
             lc.currency,
             lc.foreignAmount,
             lc.exchangeRate as openingExchangeRate,

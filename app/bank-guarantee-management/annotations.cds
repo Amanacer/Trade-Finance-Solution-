@@ -2,24 +2,97 @@
 using BGService as service from '../../srv/bg-service';
 
 annotate service.BGRequests with @(
+    UI.FieldGroup #CreateForm : {
+        $Type : 'UI.FieldGroupType',
+        Data : [
+            { $Type : 'UI.DataField', Label : 'Company Code', Value : companyCode_ID },
+            { $Type : 'UI.DataField', Label : 'Plant', Value : plant_ID },
+            { $Type : 'UI.DataField', Label : 'Vertical', Value : vertical_ID },
+            { $Type : 'UI.DataField', Label : 'BG Type', Value : bgType_ID },
+            { $Type : 'UI.DataField', Label : 'BG Category', Value : eBGOrPhysical },
+            { $Type : 'UI.DataField', Label : 'Customer / Vendor', Value : counterpartyType },
+            { $Type : 'UI.DataField', Label : 'Customer / Vendor Code', Value : counterpartyCode },
+            { $Type : 'UI.DataField', Label : 'Customer / Vendor Name', Value : counterpartyName },
+            { $Type : 'UI.DataField', Label : 'SO No.', Value : salesOrderNumber },
+            { $Type : 'UI.DataField', Label : 'External BG No.', Value : externalBGNumber },
+            { $Type : 'UI.DataField', Label : 'Profit Center', Value : profitCenter },
+            { $Type : 'UI.DataField', Label : 'Name Of', Value : nameOf },
+            { $Type : 'UI.DataField', Label : 'Name of Work', Value : nameOfWork },
+            { $Type : 'UI.DataField', Label : 'BG Amount', Value : bgAmount },
+            { $Type : 'UI.DataField', Label : 'Currency', Value : bgCurrency },
+            { $Type : 'UI.DataField', Label : 'Tender / Document Fee', Value : tenderDocumentFee },
+            { $Type : 'UI.DataField', Label : 'Margin Money', Value : marginMoney },
+            { $Type : 'UI.DataField', Label : 'Commission Amount', Value : commissionAmount },
+            { $Type : 'UI.DataField', Label : 'Loss of Interest %', Value : lossOfInterestPercent },
+            { $Type : 'UI.DataField', Label : 'Cost to Company', Value : costToCompany },
+            { $Type : 'UI.DataField', Label : 'Project Cost', Value : projectCost },
+            { $Type : 'UI.DataField', Label : 'Required Date', Value : requiredDate },
+            { $Type : 'UI.DataField', Label : 'Validity (Years)', Value : validityYears },
+            { $Type : 'UI.DataField', Label : 'Validity (Months)', Value : validityMonths },
+            { $Type : 'UI.DataField', Label : 'Exchange Rate', Value : exchangeRate },
+            { $Type : 'UI.DataField', Label : 'Claim Period (Years)', Value : claimPeriodYears },
+            { $Type : 'UI.DataField', Label : 'Claim Period (Months)', Value : claimPeriodMonths },
+            { $Type : 'UI.DataField', Label : 'Reason for Extension', Value : reasonForExtension },
+            { $Type : 'UI.DataField', Label : 'Extended Validity (Years)', Value : extendedValidityYears },
+            { $Type : 'UI.DataField', Label : 'Extended Validity (Months)', Value : extendedValidityMonths },
+            { $Type : 'UI.DataField', Label : 'Reason for Amendment', Value : reasonForAmendment },
+            { $Type : 'UI.DataField', Label : 'House Bank', Value : houseBank_ID },
+            { $Type : 'UI.DataField', Label : 'BG Available Limit', Value : bgAvailableLimit },
+            { $Type : 'UI.DataField', Label : 'Commission %', Value : commissionRate },
+            { $Type : 'UI.DataField', Label : 'Fixed Charges', Value : fixedCharges },
+            { $Type : 'UI.DataField', Label : 'Bank Commission', Value : bankCommission },
+            { $Type : 'UI.DataField', Label : 'GST %', Value : gstPercent },
+            { $Type : 'UI.DataField', Label : 'Margin %', Value : marginPercent },
+            { $Type : 'UI.DataField', Label : 'From Date', Value : fromDate },
+            { $Type : 'UI.DataField', Label : 'Validity Date', Value : validityDate },
+            { $Type : 'UI.DataField', Label : 'Claim Date', Value : claimDate },
+            { $Type : 'UI.DataField', Label : 'Margin Amount', Value : marginAmount },
+            { $Type : 'UI.DataField', Label : 'Expected Release Period', Value : expectedReleasePeriod },
+            { $Type : 'UI.DataField', Label : 'Actual Charges', Value : actualCharges },
+            { $Type : 'UI.DataField', Label : 'Bank Charges', Value : bankCharges },
+            { $Type : 'UI.DataField', Label : 'Completion Date', Value : completionDate },
+            { $Type : 'UI.DataField', Label : 'Close Reason', Value : closeReason },
+            { $Type : 'UI.DataField', Label : 'Other Closure Reason', Value : otherClosureReason },
+            { $Type : 'UI.DataField', Label : 'Close Charges', Value : closeCharges },
+            { $Type : 'UI.DataField', Label : 'Completion Document Attached', Value : completionDocumentAttached },
+            { $Type : 'UI.DataField', Label : 'Customer BG Format Provided', Value : bgFormatSoftCopy },
+            { $Type : 'UI.DataField', Label : 'PO / Tender Document', Value : poTenderDocument },
+            { $Type : 'UI.DataField', Label : 'Letter of Award Received', Value : letterOfAwardReceived },
+            { $Type : 'UI.DataField', Label : 'Other Document', Value : otherDocument },
+            { $Type : 'UI.DataField', Label : 'External BG Copy', Value : externalBGCopy },
+            { $Type : 'UI.DataField', Label : 'Beneficiary Letter', Value : beneficiaryLetter },
+            { $Type : 'UI.DataField', Label : 'Beneficiary Bank Name', Value : beneficiaryBankName },
+            { $Type : 'UI.DataField', Label : 'Beneficiary Bank Address', Value : beneficiaryBankAddress },
+            { $Type : 'UI.DataField', Label : 'IFSC Code', Value : beneficiaryBankIfsc },
+            { $Type : 'UI.DataField', Label : 'SFMS advice required', Value : sfmsAdviceRequired },
+            { $Type : 'UI.DataField', Label : 'Entity PAN/UIN', Value : beneficiaryEntityPanUin },
+            { $Type : 'UI.DataField', Label : 'Entity Name', Value : beneficiaryEntityName },
+            { $Type : 'UI.DataField', Label : 'Entity Email', Value : beneficiaryEntityEmail },
+            { $Type : 'UI.DataField', Label : 'Beneficiary Name', Value : beneficiaryName },
+            { $Type : 'UI.DataField', Label : 'Beneficiary Address', Value : beneficiaryAddress }
+        ]
+    },
+
     UI.FieldGroup #GeneralInfo : {
         $Type : 'UI.FieldGroupType',
         Data : [
-            { $Type : 'UI.DataField', Label : 'Request Number', Value : requestNo },
-            { $Type : 'UI.DataField', Label : 'Request Date', Value : requestDate },
-            { $Type : 'UI.DataField', Label : 'Status', Value : status },
-            { $Type : 'UI.DataField', Label : 'Vertical', Value : vertical.name },
-            { $Type : 'UI.DataField', Label : 'Type of BG', Value : bgType.name },
+            { $Type : 'UI.DataField', Label : 'Company Code', Value : companyCode_ID },
+            { $Type : 'UI.DataField', Label : 'Plant', Value : plant_ID },
+            { $Type : 'UI.DataField', Label : 'Vertical', Value : vertical_ID },
+            { $Type : 'UI.DataField', Label : 'Type of BG', Value : bgType_ID },
             { $Type : 'UI.DataField', Label : 'eBG or Physical BG', Value : eBGOrPhysical },
+            { $Type : 'UI.DataField', Label : 'Name of Work', Value : nameOfWork },
             { $Type : 'UI.DataField', Label : 'BG Amount', Value : bgAmount },
+            { $Type : 'UI.DataField', Label : 'Currency', Value : bgCurrency },
             { $Type : 'UI.DataField', Label : 'Amount in Words', Value : bgAmountWords },
             { $Type : 'UI.DataField', Label : 'Tender Document Fee', Value : tenderDocumentFee },
+            { $Type : 'UI.DataField', Label : 'Customer BG Format Provided', Value : bgFormatSoftCopy },
+            { $Type : 'UI.DataField', Label : 'SFMS Advice Required', Value : sfmsAdviceRequired },
             { $Type : 'UI.DataField', Label : 'Applicant Name', Value : applicantName },
             { $Type : 'UI.DataField', Label : 'Applicant Address', Value : applicantAddress },
-            { $Type : 'UI.DataField', Label : 'Beneficiary Name', Value : beneficiaryName },
-            { $Type : 'UI.DataField', Label : 'Beneficiary Address', Value : beneficiaryAddress },
-            { $Type : 'UI.DataField', Label : 'Name of Work', Value : nameOfWork },
-            { $Type : 'UI.DataField', Label : 'Issuing BG Bank', Value : issuingBank.bankName }
+            { $Type : 'UI.DataField', Label : 'Request Number', Value : requestNo },
+            { $Type : 'UI.DataField', Label : 'Request Date', Value : requestDate },
+            { $Type : 'UI.DataField', Label : 'Status', Value : status }
         ]
     },
 
@@ -29,8 +102,43 @@ annotate service.BGRequests with @(
             { $Type : 'UI.DataField', Label : 'Required Date', Value : requiredDate },
             { $Type : 'UI.DataField', Label : 'Validity (Years)', Value : validityYears },
             { $Type : 'UI.DataField', Label : 'Validity (Months)', Value : validityMonths },
+            { $Type : 'UI.DataField', Label : 'Claim Period (Years)', Value : claimPeriodYears },
+            { $Type : 'UI.DataField', Label : 'Claim Period (Months)', Value : claimPeriodMonths },
             { $Type : 'UI.DataField', Label : 'Claim Period (Days)', Value : claimPeriod },
-            { $Type : 'UI.DataField', Label : 'Claim Expiry Date', Value : claimExpiryDate }
+            { $Type : 'UI.DataField', Label : 'Claim Expiry Date', Value : claimExpiryDate },
+            { $Type : 'UI.DataField', Label : 'Reason for Amendment', Value : reasonForAmendment }
+        ]
+    },
+
+    UI.FieldGroup #BankDetails : {
+        $Type : 'UI.FieldGroupType',
+        Data : [
+            { $Type : 'UI.DataField', Label : 'House Bank', Value : houseBank_ID },
+            { $Type : 'UI.DataField', Label : 'Commission %', Value : commissionRate },
+            { $Type : 'UI.DataField', Label : 'Fixed Charges', Value : fixedCharges },
+            { $Type : 'UI.DataField', Label : 'Bank Commission', Value : bankCommission },
+            { $Type : 'UI.DataField', Label : 'GST %', Value : gstPercent },
+            { $Type : 'UI.DataField', Label : 'Margin %', Value : marginPercent }
+        ]
+    },
+
+    UI.FieldGroup #BeneficiaryBankDetails : {
+        $Type : 'UI.FieldGroupType',
+        Data : [
+            { $Type : 'UI.DataField', Label : 'Name of Bank', Value : beneficiaryBankName },
+            { $Type : 'UI.DataField', Label : 'Address', Value : beneficiaryBankAddress },
+            { $Type : 'UI.DataField', Label : 'IFSC Code', Value : beneficiaryBankIfsc },
+            { $Type : 'UI.DataField', Label : 'Entity PAN/UIN', Value : beneficiaryEntityPanUin },
+            { $Type : 'UI.DataField', Label : 'Entity Name', Value : beneficiaryEntityName },
+            { $Type : 'UI.DataField', Label : 'Entity Email', Value : beneficiaryEntityEmail }
+        ]
+    },
+
+    UI.FieldGroup #ProjectDetails : {
+        $Type : 'UI.FieldGroupType',
+        Data : [
+            { $Type : 'UI.DataField', Label : 'Beneficiary Name', Value : beneficiaryName },
+            { $Type : 'UI.DataField', Label : 'Beneficiary Address', Value : beneficiaryAddress }
         ]
     },
 
@@ -66,12 +174,10 @@ annotate service.BGRequests with @(
             Label : 'General Information',
             Target : '@UI.FieldGroup#GeneralInfo'
         },
-        {
-            $Type : 'UI.ReferenceFacet',
-            ID : 'ValidityInfoFacet',
-            Label : 'Validity and Claim',
-            Target : '@UI.FieldGroup#ValidityInfo'
-        },
+        { $Type : 'UI.ReferenceFacet', ID : 'ValidityInfoFacet', Label : 'Validity and Claim', Target : '@UI.FieldGroup#ValidityInfo' },
+        { $Type : 'UI.ReferenceFacet', ID : 'BankDetailsFacet', Label : 'Bank Details', Target : '@UI.FieldGroup#BankDetails' },
+        { $Type : 'UI.ReferenceFacet', ID : 'BeneficiaryBankDetailsFacet', Label : 'Beneficiary Bank Details', Target : '@UI.FieldGroup#BeneficiaryBankDetails' },
+        { $Type : 'UI.ReferenceFacet', ID : 'ProjectDetailsFacet', Label : 'Project', Target : '@UI.FieldGroup#ProjectDetails' },
         {
             $Type : 'UI.ReferenceFacet',
             ID : 'BankFormatInfoFacet',
@@ -129,15 +235,17 @@ annotate service.BGRequests with @(
     ],
 
    UI.LineItem : [
-    { $Type: 'UI.DataField', Label: 'Request Number', Value: requestNo },
-    { $Type: 'UI.DataField', Label: 'Request Date', Value: requestDate },
-    { $Type: 'UI.DataField', Label: 'Applicant', Value: applicantName },
-    { $Type: 'UI.DataField', Label: 'Beneficiary', Value: beneficiaryName },
+    { $Type: 'UI.DataField', Label: 'BG No.', Value: requestNo, @UI.Importance : #High },
+    { $Type: 'UI.DataField', Label: 'Name of Work', Value: nameOfWork, @UI.Importance : #High },
+    { $Type: 'UI.DataField', Label: 'BG Amount', Value: bgAmount, @UI.Importance : #High },
+    { $Type: 'UI.DataField', Label: 'BG Type', Value: bgType.name, @UI.Importance : #High },
     {
         $Type: 'UI.DataFieldForAnnotation',
         Label: 'Status',
-        Target: '@UI.DataPoint#BGStatus'
-    }
+        Target: '@UI.DataPoint#BGStatus',
+        @UI.Importance : #High
+    },
+    { $Type: 'UI.DataField', Label: 'Date', Value: requestDate, @UI.Importance : #High }
 ],
 
 UI.DataPoint #BGStatus : {
@@ -146,6 +254,18 @@ UI.DataPoint #BGStatus : {
     Criticality: criticality
 }
 );
+
+annotate service.BGRequests with @Common.Label : 'Bank Guarantee Requests';
+annotate service.BGRequests with @Capabilities.InsertRestrictions.Insertable : true;
+annotate service.BGRequests with @UI.CreateHidden : false;
+annotate service.BGRequests with @UI.HeaderInfo : {
+    TypeName : 'Bank Guarantee Request',
+    TypeNamePlural : 'Bank Guarantee Requests',
+    Title : {
+        $Type : 'UI.DataField',
+        Value : nameOfWork
+    }
+};
 
 annotate service.BGRequests with @UI.Identification : [
     { $Type : 'UI.DataFieldForAction', Action : 'BGService.submitBG', Label : 'Submit BG', @UI.Hidden : (status <> 'DRAFT' and status <> 'SENT_BACK') },
@@ -174,6 +294,8 @@ annotate service.BGDocuments with @UI.LineItem : [
     { $Type : 'UI.DataField', Label : 'File Name', Value : fileName },
     { $Type : 'UI.DataField', Label : 'Version', Value : documentVersion },
     { $Type : 'UI.DataField', Label : 'Mandatory', Value : mandatory },
+    { $Type : 'UI.DataField', Label : 'Sent to Bank At', Value : sentToBankAt },
+    { $Type : 'UI.DataField', Label : 'Sent to Bank By', Value : sentToBankBy },
 ];
 
 annotate service.BGDocuments with @UI.FieldGroup #DocumentUpload : {
@@ -188,14 +310,76 @@ annotate service.BGDocuments with @UI.FieldGroup #DocumentUpload : {
     ],
 };
 
+annotate service.BGDocuments with @UI.Facets : [
+    {
+        $Type : 'UI.ReferenceFacet',
+        ID : 'DocumentUploadFacet',
+        Label : 'BG Attachment',
+        Target : '@UI.FieldGroup#DocumentUpload'
+    }
+];
+
+annotate service.BGDocuments with {
+    documentType @Common.Label : 'Document Type'
+        @Core.Description : 'Use CUSTOMER_BG_FORMAT, AGREEMENT, LOI, TENDER_NOTICE, TENDER_FEE_PROOF, FINAL_BG_WORDING, SIGNED_BG_REQUEST_LETTER, BANK_ISSUED_BG, SFMS_ADVICE, BENEFICIARY_RELEASE_LETTER, or BANK_CLOSURE_CONFIRMATION.';
+    stage @Common.FieldControl : #ReadOnly;
+    mandatory @Common.FieldControl : #ReadOnly;
+    documentVersion @Common.FieldControl : #ReadOnly;
+    sentToBankAt @Common.FieldControl : #ReadOnly;
+    sentToBankBy @Common.FieldControl : #ReadOnly;
+};
+
 annotate service.BGApprovals with @UI.LineItem : [
     { $Type : 'UI.DataField', Label : 'Sequence', Value : sequence },
     { $Type : 'UI.DataField', Label : 'Role', Value : role },
     { $Type : 'UI.DataField', Label : 'Action', Value : action },
     { $Type : 'UI.DataField', Label : 'User', Value : userId },
     { $Type : 'UI.DataField', Label : 'Action Date', Value : actionAt },
-    { $Type : 'UI.DataField', Label : 'Remarks', Value : remarks },
+    { $Type : 'UI.DataField', Label : 'Status', Value : status },
+    { $Type : 'UI.DataField', Label : 'Assigned To', Value : assignedTo }
 ];
+
+annotate service.BGApprovals with @(
+    UI.HeaderInfo : {
+        TypeName : 'Approval History Entry',
+        TypeNamePlural : 'Approval History Entries',
+        Title : {
+            $Type : 'UI.DataField',
+            Value : role
+        },
+        Description : {
+            $Type : 'UI.DataField',
+            Value : action
+        }
+    },
+    UI.FieldGroup #ApprovalDetails : {
+        $Type : 'UI.FieldGroupType',
+        Data : [
+            { $Type : 'UI.DataField', Label : 'Sequence', Value : sequence },
+            { $Type : 'UI.DataField', Label : 'Role', Value : role },
+            { $Type : 'UI.DataField', Label : 'Action', Value : action },
+            { $Type : 'UI.DataField', Label : 'User', Value : userId },
+            { $Type : 'UI.DataField', Label : 'Action Date', Value : actionAt },
+            { $Type : 'UI.DataField', Label : 'Status', Value : status },
+            { $Type : 'UI.DataField', Label : 'Assigned To', Value : assignedTo },
+            { $Type : 'UI.DataField', Label : 'Started At', Value : startedAt },
+            { $Type : 'UI.DataField', Label : 'Remarks', Value : remarks },
+            { $Type : 'UI.DataField', Label : 'Send Back Reason', Value : sendBackReason },
+            { $Type : 'UI.DataField', Label : 'Created At', Value : createdAt },
+            { $Type : 'UI.DataField', Label : 'Created By', Value : createdBy },
+            { $Type : 'UI.DataField', Label : 'Modified At', Value : modifiedAt },
+            { $Type : 'UI.DataField', Label : 'Modified By', Value : modifiedBy }
+        ]
+    },
+    UI.Facets : [
+        {
+            $Type : 'UI.ReferenceFacet',
+            ID : 'ApprovalDetailsFacet',
+            Label : 'Approval Details',
+            Target : '@UI.FieldGroup#ApprovalDetails'
+        }
+    ]
+);
 
 annotate service.BGFormatConfirmations with @UI.LineItem : [
     { $Type : 'UI.DataField', Label : 'Version', Value : version },
@@ -351,6 +535,9 @@ annotate service.BGVerticalMovement with @UI.LineItem : [
 annotate service.BGRequests with {
     status @Common.Label : 'Status';
     issuingBank @readonly;
+    requestNo @readonly;
+    requestDate @readonly;
+    criticality @Core.Computed;
 
     companyCode @Common.ValueList : {
         $Type : 'Common.ValueListType',
@@ -407,6 +594,16 @@ annotate service.BGRequests with {
                 $Type : 'Common.ValueListParameterDisplayOnly',
                 ValueListProperty : 'active'
             }
+        ]
+    };
+
+    houseBank @Common.ValueList : {
+        $Type : 'Common.ValueListType',
+        CollectionPath : 'HouseBanks',
+        Parameters : [
+            { $Type : 'Common.ValueListParameterInOut', LocalDataProperty : houseBank_ID, ValueListProperty : 'ID' },
+            { $Type : 'Common.ValueListParameterDisplayOnly', ValueListProperty : 'houseBankId' },
+            { $Type : 'Common.ValueListParameterDisplayOnly', ValueListProperty : 'description' }
         ]
     }
 };

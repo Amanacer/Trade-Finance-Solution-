@@ -2,36 +2,63 @@
 using { com.sms.tradefinance as db } from '../db/schema';
 
 @path: '/bg'
+@cds.server.body_parser.limit: '70mb'
 service BGService {
+
+    @restrict: [{ grant: 'READ', to: ['BGMaker', 'BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin', 'ReadOnly'] }]
+    entity HouseBanks as projection on db.HouseBanks;
+
+    @restrict: [{ grant: 'READ', to: ['BGMaker', 'BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin', 'ReadOnly'] }]
+    @readonly
+    entity CompanyCodes as projection on db.CompanyCodes;
+
+    @restrict: [{ grant: 'READ', to: ['BGMaker', 'BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin', 'ReadOnly'] }]
+    @readonly
+    entity Verticals as projection on db.Verticals;
+
+    @restrict: [{ grant: 'READ', to: ['BGMaker', 'BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin', 'ReadOnly'] }]
+    @readonly
+    entity BGTypes as projection on db.BGTypes;
+
+    @restrict: [{ grant: 'READ', to: ['BGMaker', 'BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin', 'ReadOnly'] }]
+    @readonly
+    entity Plants as projection on db.Plants;
 
     @restrict: [
         { grant: 'READ', to: ['BGMaker', 'BGApprover', 'Finance', 'Admin', 'ReadOnly'] },
         { grant: 'CREATE', to: ['BGMaker', 'Admin'] },
+        { grant: 'DELETE', to: ['BGMaker', 'Admin'] },
         { grant: 'UPDATE', to: ['BGMaker', 'Finance', 'Admin'] },
         { grant: 'submitBG', to: ['BGMaker', 'Admin'] },
         { grant: ['approveBG', 'rejectBG'], to: ['BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin'] },
         { grant: 'sendBackBG', to: ['BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin'] },
         { grant: 'confirmFormat', to: ['BGMaker', 'Admin'] },
-        { grant: ['sendFormatToOperations', 'compareBanks', 'selectBank', 'createAuditNote', 'checkAuditNote', 'approveAuditNote', 'sendToBank', 'recordIssuance', 'recordPhysicalReceipt', 'requestClosure', 'closeBG'], to: ['Finance', 'Admin'] },
+        { grant: ['sendFormatToOperations', 'compareBanks', 'selectBank', 'createAuditNote', 'checkAuditNote', 'approveAuditNote', 'sendToBank', 'recordIssuance', 'recordPhysicalReceipt', 'recordPhysicalReturn', 'requestClosure', 'closeBG'], to: ['Finance', 'Admin'] },
         { grant: 'createAmendment', to: ['BGMaker', 'Admin'] }
     ]
+    @Capabilities.InsertRestrictions.Insertable: true
+    @Capabilities.DeleteRestrictions.Deletable: true
+    @UI.CreateHidden: false
+    @UI.DeleteHidden: false
     entity BGRequests as projection on db.BGRequests {
         *,
+        companyCode : redirected to CompanyCodes,
+        plant : redirected to Plants,
+        vertical : redirected to Verticals,
+        bgType : redirected to BGTypes,
         virtual criticality : Integer
     } actions {
-        @requires: 'BGMaker'
         action submitBG() returns String;
         action approveBG(remarks : String) returns String;
         action rejectBG(reason : String) returns String;
         action sendBackBG(reason : String) returns String;
         @requires: 'Finance'
         action sendFormatToOperations(remarks : String) returns String;
-        @requires: 'BGMaker'
         action confirmFormat(remarks : String) returns String;
         @requires: 'Finance'
         action compareBanks() returns String;
         @requires: 'Finance'
-        action selectBank(bankId : UUID, selectionReason : String) returns String;
+        action selectBank(bankId : String, selectionReason : String) returns String;
         @requires: 'Finance'
         action createAuditNote() returns String;
         action checkAuditNote(remarks : String) returns String;
@@ -52,15 +79,22 @@ service BGService {
             receivedBy : String,
             storageLocation : String
         ) returns String;
-        @requires: 'BGMaker'
         action createAmendment() returns UUID;
         @requires: 'Finance'
-        action closeBG() returns String;
+        action closeBG(remarks : String) returns String;
         @requires: 'Finance'
         action requestClosure() returns String;
-        @requires: 'Finance'
         action recordPhysicalReturn(returned : Boolean, returnDate : Date) returns String;
     };
+
+    @requires: 'authenticated-user'
+    action uploadBGDocument(
+        bgId : String,
+        documentType : String,
+        fileName : String,
+        mediaType : String,
+        content : LargeBinary
+    ) returns String;
 
     @restrict: [{ grant: 'READ', to: ['BGMaker', 'BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin', 'ReadOnly'] }]
     entity BGApprovals as projection on db.BGApprovals;
@@ -77,6 +111,7 @@ service BGService {
         { grant: 'CREATE', to: ['BGMaker', 'Finance', 'Admin'] },
         { grant: 'UPDATE', to: ['BGMaker', 'Finance', 'Admin'] }
     ]
+    @Capabilities.InsertRestrictions.Insertable: true
     entity BGDocuments as projection on db.BGDocuments;
 
     @restrict: [

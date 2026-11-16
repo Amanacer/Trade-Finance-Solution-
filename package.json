@@ -22,11 +22,14 @@
     "mbt": "^1.2.49"
   },
   "scripts": {
+    "prestart": "node scripts/ensure-dev-db.js",
     "start": "cds-serve",
+    "prewatch-bank-guarantee-management": "node scripts/ensure-dev-db.js",
     "watch-bank-guarantee-management": "cds watch --open com.sms.tradefinance.bg.bankguaranteemanagement/index.html?sap-ui-xx-viewCache=false --livereload false",
     "undeploy": "cf undeploy Trade-Finance-Solution --delete-services --delete-service-keys --delete-service-brokers",
     "build": "rimraf resources mta_archives && mbt build --mtar archive",
     "deploy": "cf deploy mta_archives/archive.mtar --retries 1",
+    "prewatch-lc1": "node scripts/ensure-dev-db.js",
     "watch-lc1": "cds watch --open com.carvsol.tradefinance.lc.lc1/index.html?sap-ui-xx-viewCache=false --livereload false"
   },
   "private": true,
@@ -98,7 +101,17 @@
       "connectivity": true,
       "destinations": true
     },
-    "profile": "with-mtx-sidecar"
+    "profile": "with-mtx-sidecar",
+    "[development]": {
+      "requires": {
+        "db": {
+          "kind": "sqlite",
+          "credentials": {
+            "url": "db/trade-finance.sqlite"
+          }
+        }
+      }
+    }
   },
   "workspaces": ["app/*"],
   "sapux": [

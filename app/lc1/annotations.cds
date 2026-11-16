@@ -473,7 +473,7 @@ annotate service.LCClosures with @UI.FieldGroup #Closure : {
 
 annotate service.ForeignLCMIS with @UI.LineItem : [
     { $Type : 'UI.DataField', Label : 'Request Number', Value : requestNo },
-    { $Type : 'UI.DataField', Label : 'Status', Value : status },
+    { $Type : 'UI.DataFieldForAnnotation', Label : 'Status', Target : '@UI.DataPoint#FLCStatus' },
     { $Type : 'UI.DataField', Label : 'Foreign Currency', Value : currency },
     { $Type : 'UI.DataField', Label : 'Foreign Amount', Value : foreignAmount },
     { $Type : 'UI.DataField', Label : 'Opening Rate', Value : openingExchangeRate },
@@ -484,6 +484,21 @@ annotate service.ForeignLCMIS with @UI.LineItem : [
     { $Type : 'UI.DataField', Label : 'Exchange Difference', Value : exchangeDifference },
     { $Type : 'UI.DataField', Label : 'Foreign Bank Charges', Value : foreignBankCharges },
 ];
+
+annotate service.ForeignLCMIS with @(
+    UI.HeaderInfo : {
+        TypeName : 'Foreign Letter of Credit',
+        TypeNamePlural : 'Foreign Letters of Credit',
+        Title : { Value : requestNo },
+        Description : { Value : status },
+    },
+    UI.DataPoint #FLCStatus : {
+        Title : 'Status',
+        Value : status,
+        Criticality : criticality,
+    },
+    UI.SelectionFields : [ requestNo, status, currency ],
+);
 
 annotate service.LCApprovalNoteBanks with @UI.LineItem : [
     { $Type : 'UI.DataField', Label : 'Bank', Value : bank_ID },
@@ -540,4 +555,3 @@ annotate service.LCRequests with {
         ],
     }
 };
-
