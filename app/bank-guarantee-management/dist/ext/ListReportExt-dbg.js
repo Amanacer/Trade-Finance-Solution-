@@ -128,12 +128,11 @@ sap.ui.define([
             }
 
             try {
-                const [companyCodes, plants, verticals, bgTypes, houseBanks] = await Promise.all([
+                const [companyCodes, plants, verticals, bgTypes] = await Promise.all([
                     loadChoices("CompanyCodes", ["code", "name"]),
                     loadChoices("Plants", ["code", "name"]),
                     loadChoices("Verticals", ["code", "name"]),
-                    loadChoices("BGTypes", ["code", "name"]),
-                    loadChoices("HouseBanks", ["houseBankId", "description"])
+                    loadChoices("BGTypes", ["code", "name"])
                 ]);
                 const fields = {};
                 const items = [];
@@ -198,26 +197,6 @@ sap.ui.define([
                 addInput(items, fields, "claimPeriodYears", "Claim Period - Years", { type: "Number", value: "0" });
                 addInput(items, fields, "claimPeriodMonths", "Claim Period - Months", { type: "Number", value: "0" });
 
-                addSection(items, "Finance Section - Bank Details");
-                addSelect(items, fields, "houseBank_ID", "House Bank", [{ key: "", text: "" }, ...houseBanks]);
-                addInput(items, fields, "bgAvailableLimit", "BG Available Limit", { type: "Number" });
-                addInput(items, fields, "commissionRate", "Commission %", { type: "Number" });
-                addInput(items, fields, "fixedCharges", "Fixed Charges", { type: "Number" });
-                addInput(items, fields, "bankCommission", "Bank Commission", { type: "Number" });
-                addInput(items, fields, "gstPercent", "GST %", { type: "Number" });
-                addInput(items, fields, "marginPercent", "Margin %", { type: "Number" });
-                addInput(items, fields, "fromDate", "From Date", { type: "Date" });
-                addInput(items, fields, "validityDate", "Validity Date", { type: "Date" });
-                addInput(items, fields, "claimDate", "Claim Date", { type: "Date" });
-                addInput(items, fields, "marginAmount", "Margin Amount", { type: "Number" });
-                addInput(items, fields, "expectedReleasePeriod", "Expected Release Period");
-                addInput(items, fields, "actualCharges", "Actual Charges", { type: "Number" });
-                addInput(items, fields, "bankCharges", "Bank Charges", { type: "Number" });
-                addInput(items, fields, "completionDate", "Completion Date", { type: "Date" });
-                addInput(items, fields, "closeReason", "Close Reason");
-                addInput(items, fields, "otherClosureReason", "Other Closure Reason");
-                addInput(items, fields, "closeCharges", "Close Charges", { type: "Number" });
-                addCheckBox(items, fields, "completionDocumentAttached", "Completion Document Attachment");
 
                 createDialog = new Dialog({
                     title: "Create Bank Guarantee Request",

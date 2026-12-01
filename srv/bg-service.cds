@@ -33,7 +33,7 @@ service BGService {
         { grant: ['approveBG', 'rejectBG'], to: ['BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin'] },
         { grant: 'sendBackBG', to: ['BGApprover', 'BGSeniorApprover', 'BGFinanceApprover', 'BGAuthorizedSignatory', 'Finance', 'Admin'] },
         { grant: 'confirmFormat', to: ['BGMaker', 'Admin'] },
-        { grant: ['sendFormatToOperations', 'compareBanks', 'selectBank', 'createAuditNote', 'checkAuditNote', 'approveAuditNote', 'sendToBank', 'recordIssuance', 'recordPhysicalReceipt', 'recordPhysicalReturn', 'requestClosure', 'closeBG'], to: ['Finance', 'Admin'] },
+        { grant: ['sendFormatToOperations', 'compareBanks', 'selectBank', 'createAuditNote', 'checkAuditNote', 'approveAuditNote', 'downloadBGAuditNote', 'sendToBank', 'recordIssuance', 'recordPhysicalReceipt', 'recordPhysicalReturn', 'requestClosure', 'closeBG'], to: ['Finance', 'Admin'] },
         { grant: 'createAmendment', to: ['BGMaker', 'Admin'] }
     ]
     @Capabilities.InsertRestrictions.Insertable: true
@@ -63,6 +63,12 @@ service BGService {
         action createAuditNote() returns String;
         action checkAuditNote(remarks : String) returns String;
         action approveAuditNote(remarks : String) returns String;
+        @requires: 'Finance'
+        action downloadBGAuditNote() returns {
+            fileName : String;
+            mimeType : String;
+            content : LargeBinary;
+        };
         @requires: 'Finance'
         action sendToBank() returns String;
         @requires: 'Finance'
@@ -156,7 +162,6 @@ service BGService {
             bg.status,
             vertical.name as vertical,
             bgType.name as bgType,
-            bg.eBGOrPhysical,
             bg.bgAmount,
             bg.bankIssuedDate,
             bg.bankBGNumber,
@@ -166,9 +171,7 @@ service BGService {
             selection.fixedCharges,
             selection.gstOnCharges,
             selection.totalCharges,
-            bg.requiredDate,
             bg.bankExpiryDate,
-            bg.claimExpiryDate,
             bg.physicalReceived
         };
 

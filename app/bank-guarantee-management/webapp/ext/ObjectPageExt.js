@@ -90,6 +90,39 @@ sap.ui.define([
         }
     };
 
+    const downloadAuditNoteExcel = async (context) => {
+        const bgId = context.getProperty("ID");
+        const tokenResponse = await fetch("/bg/", { headers: { "X-CSRF-Token": "Fetch" } });
+        if (!tokenResponse.ok) throw new Error("Could not prepare the audit-note download.");
+        const csrfToken = tokenResponse.headers.get("X-CSRF-Token");
+        const response = await fetch(`/bg/BGRequests(${encodeURIComponent(bgId)})/downloadBGAuditNote`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "OData-Version": "4.0",
+                ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {})
+            },
+            body: JSON.stringify({})
+        });
+        if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            throw new Error(body.error?.message || `Could not download the BG audit note (${response.status}).`);
+        }
+        const result = await response.json();
+        const binary = atob(result.content);
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+        const blob = new Blob([bytes], { type: result.mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = result.fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    };
+
     return {
         onUploadDocument: function (context) {
             if (!context) {
@@ -157,6 +190,18 @@ sap.ui.define([
                 afterClose: () => dialog.destroy()
             });
             dialog.open();
+        },
+        onDownloadAuditNote: async function (context) {
+            if (!context) {
+                MessageBox.error("Open a Bank Guarantee request before downloading the audit note.");
+                return;
+            }
+            try {
+                await downloadAuditNoteExcel(context);
+                MessageBox.success("BG Audit Note Excel download prepared.");
+            } catch (error) {
+                MessageBox.error(error.message);
+            }
         }
     };
 });

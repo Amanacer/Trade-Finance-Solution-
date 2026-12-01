@@ -205,6 +205,12 @@
                       "press": "com.sms.tradefinance.bg.bankguaranteemanagement.ext.ObjectPageExt.onUploadDocument",
                       "visible": true,
                       "enabled": true
+                    },
+                    "DownloadBGAuditNote": {
+                      "text": "Download BG Audit Note",
+                      "press": "com.sms.tradefinance.bg.bankguaranteemanagement.ext.ObjectPageExt.onDownloadAuditNote",
+                      "visible": true,
+                      "enabled": true
                     }
                   }
                 }

@@ -1,4 +1,5 @@
 import cds from '@sap/cds';
+import ExcelJS from 'exceljs';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 
@@ -26,6 +27,16 @@ export default cds.service.impl(function () {
 
     this.before('CREATE', 'BGRequests', async (req) => {
         const data = req.data;
+        const financeOnlyFields = [
+            'issuingBank_ID', 'houseBank_ID', 'bgAvailableLimit', 'commissionRate',
+            'fixedCharges', 'bankCommission', 'gstPercent', 'marginPercent',
+            'fromDate', 'validityDate', 'claimDate', 'marginAmount', 'actualCharges',
+            'bankCharges', 'completionDate', 'closeReason', 'otherClosureReason',
+            'closeCharges', 'completionDocumentAttached'
+        ];
+        const suppliedFinanceField = financeOnlyFields.find((field) => Object.hasOwn(data, field));
+        if (suppliedFinanceField)
+            req.error(400, 'Finance-controlled BG fields cannot be entered during Operations request creation');
         const companyCode = data.companyCode_ID
             ? await cds.run(SELECT.one.from(cds.entities('com.sms.tradefinance').CompanyCodes)
                 .where({ ID: data.companyCode_ID }))
@@ -101,6 +112,19 @@ export default cds.service.impl(function () {
         if (!bgId) return;
         const bg = await cds.run(SELECT.one.from(BGRequests).where({ ID: bgId }));
         if (!bg) return;
+        const financeOnlyFields = [
+            'issuingBank_ID', 'houseBank_ID', 'bgAvailableLimit', 'commissionRate',
+            'fixedCharges', 'bankCommission', 'gstPercent', 'marginPercent',
+            'fromDate', 'validityDate', 'claimDate', 'marginAmount', 'actualCharges',
+            'bankCharges', 'completionDate', 'closeReason', 'otherClosureReason',
+            'closeCharges', 'completionDocumentAttached'
+        ];
+        const suppliedFinanceField = financeOnlyFields.find((field) =>
+            Object.hasOwn(req.data, field)
+        );
+        if (suppliedFinanceField && !req.user?.is?.('Finance')
+            && !req.user?.is?.('Admin'))
+            req.error(403, 'This BG field is controlled by Finance');
         if (req.data.status != null && req.data.status !== bg.status)
             return req.error(400, 'Use a BG workflow action to change status');
         if (!['DRAFT', 'SENT_BACK'].includes(bg.status))
@@ -1118,6 +1142,117 @@ export default cds.service.impl(function () {
     });
 
     // =========================================================
+    // DOWNLOAD BG AUDIT NOTE AS NATIVE XLSX
+    // =========================================================
+    this.on('downloadBGAuditNote', async (req) => {
+        const bgId = getBGId(req);
+        const tx = cds.tx(req);
+
+        const note = await tx.run(SELECT.one.from(BGAuditNotes).where({ bg_ID: bgId }));
+        if (!note) return req.error(404, 'BG audit note not found');
+
+        const comparisons = await tx.run(SELECT.from(BGAuditNoteBanks)
+            .where({ note_ID: note.ID })
+            .orderBy('createdAt asc'));
+
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = 'Trade Finance Solution';
+        workbook.created = new Date();
+        workbook.subject = 'Bank Guarantee Audit Note';
+
+        const sheet = workbook.addWorksheet('BG Audit Note');
+        sheet.views = [{ state: 'frozen', ySplit: 3 }];
+        sheet.mergeCells('A1:H1');
+        sheet.getCell('A1').value = 'BANK GUARANTEE AUDIT NOTE';
+        sheet.getCell('A1').font = { bold: true, size: 16, color: { argb: 'FFFFFFFF' } };
+        sheet.getCell('A1').alignment = { horizontal: 'center' };
+        sheet.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2F75B5' } };
+
+        sheet.addRow(['Note Number', note.noteNo || '']);
+        sheet.addRow(['Issuing Bank', note.issuingBank_ID || '']);
+        sheet.addRow(['Beneficiary', note.beneficiaryName || '']);
+        sheet.addRow(['Name of Work', note.nameOfWork || '']);
+        sheet.addRow(['BG Type', note.bgType || '']);
+        sheet.addRow(['Vertical', note.vertical || '']);
+        sheet.addRow(['BG Amount', Number(note.bgAmount || 0)]);
+        sheet.addRow(['Validity From', note.validityFrom || '']);
+        sheet.addRow(['Validity To', note.validityTo || '']);
+        sheet.addRow(['Claim Lodgement Date', note.claimPeriod || '']);
+        sheet.addRow(['Period (Days)', Number(note.periodDays || 0)]);
+        sheet.addRow([]);
+        sheet.addRow(['Commission Build-up']);
+
+        const headerRow = sheet.addRow([
+            'Line', 'Annual Rate %', 'Commission', 'Fixed Charges', 'GST 18%', 'Total Charges'
+        ]);
+        headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4472C4' } };
+
+        sheet.addRow([
+            'Chosen Bank', Number(note.annualRate || 0), Number(note.commissionAmount || 0),
+            Number(note.fixedCharges || 0), Number(note.gstAmount || 0), Number(note.totalCharges || 0)
+        ]);
+
+        sheet.addRow([]);
+        sheet.addRow(['Bank Comparison']);
+        const comparisonHeader = sheet.addRow([
+            'Bank', 'Balance Limit', 'Commission Rate %', 'Commission',
+            'Fixed Charges', 'GST', 'Total Charges', 'Recommended'
+        ]);
+        comparisonHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        comparisonHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4472C4' } };
+
+        for (const comparison of comparisons) {
+            sheet.addRow([
+                comparison.bank_ID,
+                Number(comparison.availableLimit || 0),
+                Number(comparison.annualRate || 0),
+                Number(comparison.commissionAmount || 0),
+                Number(comparison.fixedCharges || 0),
+                Number(comparison.gstAmount || 0),
+                Number(comparison.totalCharges || 0),
+                comparison.recommended ? 'Yes' : 'No'
+            ]);
+        }
+
+        sheet.addRow([]);
+        sheet.addRow(['Selection Reason / Remarks', note.remarks || '']);
+        sheet.addRow(['Status', note.status || '']);
+        sheet.addRow(['Checked By', note.checkedBy || '']);
+        sheet.addRow(['Approved By', note.approvedBy || '']);
+
+        sheet.columns = [
+            { key: 'a', width: 28 }, { key: 'b', width: 22 }, { key: 'c', width: 20 },
+            { key: 'd', width: 18 }, { key: 'e', width: 18 }, { key: 'f', width: 18 },
+            { key: 'g', width: 18 }, { key: 'h', width: 14 }
+        ];
+        sheet.eachRow((row) => {
+            row.height = 20;
+            row.eachCell((cell) => {
+                cell.border = {
+                    top: { style: 'thin', color: { argb: 'FFD9E2F3' } },
+                    left: { style: 'thin', color: { argb: 'FFD9E2F3' } },
+                    bottom: { style: 'thin', color: { argb: 'FFD9E2F3' } },
+                    right: { style: 'thin', color: { argb: 'FFD9E2F3' } }
+                };
+            });
+        });
+
+        sheet.getColumn(2).numFmt = '#,##0.00';
+        sheet.getColumn(3).numFmt = '#,##0.00';
+        sheet.getColumn(4).numFmt = '#,##0.00';
+        sheet.getColumn(5).numFmt = '#,##0.00';
+        sheet.getColumn(6).numFmt = '#,##0.00';
+        sheet.getColumn(7).numFmt = '#,##0.00';
+        const buffer = await workbook.xlsx.writeBuffer();
+        return {
+            fileName: `${String(note.noteNo || 'BG-Audit-Note').replaceAll('/', '-')}.xlsx`,
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            content: Buffer.from(buffer).toString('base64')
+        };
+    });
+
+    // =========================================================
     // SEND TO BANK
     // =========================================================
 
@@ -1491,7 +1626,8 @@ export default cds.service.impl(function () {
         await tx.run(UPDATE(BGRequests).set({
             ...(amendment.newAmount != null ? { bgAmount: amendment.newAmount, issuedAmount: amendment.newAmount } : {}),
             ...(amendment.newExpiryDate ? { bankExpiryDate: amendment.newExpiryDate } : {}),
-            ...(amendment.newClaimPeriod ? { claimPeriod: amendment.newClaimPeriod } : {})
+            ...(amendment.newClaimPeriod ? { claimPeriod: amendment.newClaimPeriod } : {}),
+            ...(amendment.newBeneficiary ? { beneficiaryName: amendment.newBeneficiary } : {})
         }).where({ ID: bg.ID }));
         await tx.run(UPDATE(BGAmendments).set({
             status: 'ISSUED', bankBGNumber: bankBGNumber.trim(), bankDocumentKey: bankDocumentKey.trim()

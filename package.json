@@ -1,4 +1,3 @@
-
 {
   "name": "Trade-Finance-Solution",
   "version": "1.0.0",
@@ -7,19 +6,20 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
+    "@cap-js/audit-logging": ">=0",
     "@cap-js/hana": "^3",
+    "@cap-js/notifications": "*",
     "@sap/cds": "^10",
     "@sap/cds-mtxs": "^4",
     "@sap/xssec": "^4",
-    "@cap-js/audit-logging": ">=0",
-    "@cap-js/notifications": "*"
+    "exceljs": "^4.4.0"
   },
   "devDependencies": {
     "@cap-js/sqlite": "^3",
     "@sap/cds-dk": "^10",
     "cds-plugin-ui5": "^0.17.0",
-    "rimraf": "^5.0.5",
-    "mbt": "^1.2.49"
+    "mbt": "^1.2.49",
+    "rimraf": "^5.0.5"
   },
   "scripts": {
     "prestart": "node scripts/ensure-dev-db.js",
@@ -40,51 +40,92 @@
         "users": {
           "admin": {
             "password": "admin",
-            "roles": ["authenticated-user", "Admin"]
+            "roles": [
+              "authenticated-user",
+              "Admin"
+            ]
           },
           "bgmaker": {
             "password": "bgmaker",
-            "roles": ["authenticated-user", "BGMaker"]
+            "roles": [
+              "authenticated-user",
+              "BGMaker"
+            ]
           },
           "bgapprover": {
             "password": "bgapprover",
-            "roles": ["authenticated-user", "BGApprover"]
+            "roles": [
+              "authenticated-user",
+              "BGApprover"
+            ]
           },
           "bgseniorapprover": {
             "password": "bgseniorapprover",
-            "roles": ["authenticated-user", "BGSeniorApprover"]
+            "roles": [
+              "authenticated-user",
+              "BGSeniorApprover"
+            ]
           },
           "bgfinanceapprover": {
             "password": "bgfinanceapprover",
-            "roles": ["authenticated-user", "BGFinanceApprover"]
+            "roles": [
+              "authenticated-user",
+              "BGFinanceApprover"
+            ]
           },
           "bgauthorizedsignatory": {
             "password": "bgauthorizedsignatory",
-            "roles": ["authenticated-user", "BGAuthorizedSignatory"]
+            "roles": [
+              "authenticated-user",
+              "BGAuthorizedSignatory"
+            ]
           },
           "lcmaker": {
             "password": "lcmaker",
-            "roles": ["authenticated-user", "LCMaker"]
+            "roles": [
+              "authenticated-user",
+              "LCMaker"
+            ]
           },
           "flcdeveloper": {
             "password": "flcdeveloper",
-            "roles": ["authenticated-user", "LCMaker", "LCApprover", "Finance", "Admin", "IntegrationOperator", "ReadOnly"]
+            "roles": [
+              "authenticated-user",
+              "LCMaker",
+              "LCApprover",
+              "Finance",
+              "Admin",
+              "IntegrationOperator",
+              "ReadOnly"
+            ]
           },
           "lcapprover": {
             "password": "lcapprover",
-            "roles": ["authenticated-user", "LCApprover"]
+            "roles": [
+              "authenticated-user",
+              "LCApprover"
+            ]
           },
           "finance": {
             "password": "finance",
-            "roles": ["authenticated-user", "Finance"]
+            "roles": [
+              "authenticated-user",
+              "Finance"
+            ]
           },
           "readonly": {
             "password": "readonly",
-            "roles": ["authenticated-user", "ReadOnly"]
+            "roles": [
+              "authenticated-user",
+              "ReadOnly"
+            ]
           },
           "integration": {
             "password": "integration",
-            "roles": ["authenticated-user", "IntegrationOperator"]
+            "roles": [
+              "authenticated-user",
+              "IntegrationOperator"
+            ]
           }
         }
       },
@@ -113,7 +154,9 @@
       }
     }
   },
-  "workspaces": ["app/*"],
+  "workspaces": [
+    "app/*"
+  ],
   "sapux": [
     "app/bank-guarantee-management",
     "app/lc1"
